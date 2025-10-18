@@ -6,26 +6,56 @@
  */
 import uuid from 'react-native-uuid';
 import { Text, Image, TextInput, StyleSheet, FlatList, View, Pressable } from 'react-native';
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   SafeAreaProvider,
 } from 'react-native-safe-area-context';
+
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 type TodoItem = {
   title: string;
   id: string;
 }
 
+const STORAGE_KEY = 'todo.app.v1';
 
 function App() {
 
   const [inputValue, setInputValue] = useState('');
   const [todoList, setTodoList] = useState<TodoItem[]>([]);
 
+  // 1) Load saved todos on first mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as TodoItem[];
+          setTodoList(parsed);
+        }
+      } catch (e) {
+        console.warn('Failed to load todos', e);
+      }
+    })();
+  }, []);
+
+  // 2) Save whenever todoList changes (debounced a little)
+  useEffect(() => {
+    (async () => {
+      try {
+        await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(todoList))
+      } catch(e) {
+        console.warn('Failed to save todos', e)
+      }
+    })()
+  }, [todoList]);
+
+
   function addTodo() {
     const title = inputValue.trim();
     if (!title) return;
-    setTodoList(prev => [...prev, { title, id: String(uuid.v4()) }]);
+    setTodoList(prev => [{ title, id: String(uuid.v4()) }, ...prev]);
     setInputValue('');
   }
 
@@ -47,6 +77,7 @@ function App() {
         placeholder='Type something'
         onChangeText={newValue => setInputValue(newValue)}
         defaultValue={inputValue}
+        value={inputValue}
         style={styles.input}
       />
       <Pressable
